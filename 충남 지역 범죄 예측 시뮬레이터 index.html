@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>충청남도 범죄 발생 위험도 예측 시뮬레이터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f3; --bg3: #efefec;
+    --text: #1a1a18; --text2: #6b6b67; --text3: #9e9e9a;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.22);
+    --radius: 8px; --radius-lg: 12px;
+    --green: #3B6D11; --green-bg: #EAF3DE; --green-bd: #97C459;
+    --amber: #854F0B; --amber-bg: #FAEEDA; --amber-bd: #EF9F27;
+    --red: #A32D2D; --red-bg: #FCEBEB; --red-bd: #E24B4A;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Noto Sans KR', sans-serif; background: var(--bg3); color: var(--text); font-size: 15px; line-height: 1.6; }
+  .page { max-width: 760px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: var(--text2); margin-bottom: 1.5rem; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--green-bg); color: var(--green); border: 0.5px solid var(--green-bd); margin-right: 6px; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 6px; margin-bottom: 1.25rem; }
+  .tab { padding: 8px 18px; font-size: 13px; border-radius: var(--radius); border: 0.5px solid var(--border2); cursor: pointer; background: var(--bg); color: var(--text2); transition: all .15s; }
+  .tab:hover { background: var(--bg2); }
+  .tab.active { background: var(--text); color: var(--bg); border-color: transparent; }
+  .panel { display: none; } .panel.active { display: block; }
+
+  /* cards */
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+  .sec-label { font-size: 11px; font-weight: 600; color: var(--text2); letter-spacing: .07em; text-transform: uppercase; margin-bottom: 10px; }
+  .divider { border: none; border-top: 0.5px solid var(--border); margin: 14px 0; }
+
+  /* grid */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  @media(max-width:520px){ .grid2,.grid3{ grid-template-columns:1fr; } }
+
+  /* inputs */
+  .ig { display: flex; flex-direction: column; gap: 5px; }
+  .ig label { font-size: 12px; color: var(--text2); }
+  select { width: 100%; padding: 7px 10px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); font-size: 13px; color: var(--text); cursor: pointer; }
+  select:focus { outline: none; border-color: var(--text2); }
+  input[type=range] { width: 100%; accent-color: var(--text); }
+  .sl-row { display: flex; align-items: center; gap: 8px; }
+  .sl-v { font-size: 12px; font-weight: 600; min-width: 32px; text-align: right; color: var(--text); }
+
+  /* crime type grid */
+  .ct-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 12px; }
+  @media(max-width:400px){ .ct-grid{ grid-template-columns:repeat(2,1fr); } }
+  .ct-card { background: var(--bg2); border-radius: var(--radius); padding: 10px; cursor: pointer; border: 1.5px solid transparent; transition: border .15s, background .15s; }
+  .ct-card:hover { background: var(--bg3); }
+  .ct-card.selected { border-color: var(--text); background: var(--bg); }
+  .ct-card .ct-icon { font-size: 18px; margin-bottom: 4px; color: var(--text2); }
+  .ct-card .ct-name { font-size: 12px; font-weight: 600; color: var(--text); }
+  .ct-card .ct-sub { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+  /* run button */
+  .run-btn { width: 100%; padding: 11px; font-size: 14px; font-weight: 600; cursor: pointer; border-radius: var(--radius); background: var(--text); color: var(--bg); border: none; margin-bottom: 1rem; transition: opacity .15s; }
+  .run-btn:hover { opacity: .85; }
+
+  /* result */
+  .result-wrap { display: none; }
+  .risk-num { font-size: 28px; font-weight: 600; margin-bottom: 2px; }
+  .risk-sub { font-size: 13px; color: var(--text2); margin-bottom: 10px; }
+  .bar-bg { background: var(--bg3); border-radius: 999px; height: 9px; margin-bottom: 3px; overflow: hidden; }
+  .bar-fill { height: 9px; border-radius: 999px; transition: width .7s ease; }
+  .bar-legend { display: flex; justify-content: space-between; font-size: 10px; color: var(--text3); }
+  .tag { display: inline-block; font-size: 11px; padding: 3px 9px; border-radius: 99px; margin: 4px 3px 0 0; font-weight: 600; }
+  .t-h { background: var(--red-bg); color: var(--red); }
+  .t-m { background: var(--amber-bg); color: var(--amber); }
+  .t-l { background: var(--green-bg); color: var(--green); }
+
+  /* factor chips */
+  .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .fchip { background: var(--bg2); border-radius: var(--radius); padding: 8px 10px; }
+  .fchip .fl { font-size: 11px; color: var(--text2); margin-bottom: 2px; }
+  .fchip .fv { font-size: 13px; font-weight: 600; color: var(--text); }
+
+  /* patrol box */
+  .patrol-box { background: var(--bg2); border-radius: var(--radius); padding: 10px 12px; margin-top: 8px; }
+  .patrol-box .pt { font-weight: 600; font-size: 13px; margin-bottom: 3px; }
+  .patrol-box .pd { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+  /* chart bars */
+  .cbar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .cbar-label { font-size: 12px; color: var(--text2); min-width: 72px; }
+  .cbar-bg { flex: 1; background: var(--bg3); border-radius: 999px; height: 8px; overflow: hidden; }
+  .cbar-fill { height: 8px; border-radius: 999px; }
+  .cbar-val { font-size: 12px; font-weight: 600; min-width: 34px; text-align: right; color: var(--text); }
+
+  /* map */
+  .map-svg { width: 100%; height: 340px; }
+  .map-wrap { position: relative; }
+  .tooltip { position: absolute; background: var(--bg); border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 8px 12px; font-size: 12px; pointer-events: none; display: none; z-index: 10; min-width: 120px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .tooltip .tt { font-weight: 600; margin-bottom: 2px; }
+  .map-legend { display: flex; gap: 14px; margin-top: 10px; font-size: 11px; color: var(--text2); flex-wrap: wrap; }
+  .leg-item { display: flex; align-items: center; gap: 5px; }
+  .leg-dot { width: 12px; height: 12px; border-radius: 3px; }
+
+  /* analysis */
+  .analysis-info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+
+  /* footer */
+  .footer { margin-top: 2rem; text-align: center; font-size: 11px; color: var(--text3); line-height: 1.8; }
+  .footer strong { color: var(--text2); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div style="margin-bottom:1.5rem;">
+    <span class="badge">진로 보고서</span>
+    <span class="badge" style="background:var(--red-bg);color:var(--red);border-color:var(--red-bd);">AI 예측 모델</span>
+    <h1 style="margin-top:8px;">충청남도 범죄 발생 위험도 예측 시뮬레이터</h1>
+    <p class="subtitle">핫스팟 폴리싱(Hot-spot Policing) 기반 · 환경 변수 · 범죄 유형 분류 통합 모델</p>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('predict')"><i class="ti ti-cpu"></i> 위험도 예측</div>
+    <div class="tab" onclick="switchTab('map')"><i class="ti ti-map"></i> 지역 위험 지도</div>
+    <div class="tab" onclick="switchTab('type')"><i class="ti ti-chart-bar"></i> 범죄 유형 분석</div>
+  </div>
+
+  <!-- 패널 1 -->
+  <div class="panel active" id="panel-predict">
+    <div class="card">
+      <div class="sec-label">범죄 유형 선택</div>
+      <div class="ct-grid" id="ct-grid">
+        <div class="ct-card selected" data-type="theft" onclick="selectCrime(this)">
+          <div class="ct-icon"><i class="ti ti-briefcase"></i></div>
+          <div class="ct-name">절도</div><div class="ct-sub">야간·혼잡 지역</div>
+        </div>
+        <div class="ct-card" data-type="violence" onclick="selectCrime(this)">
+          <div class="ct-icon"><i class="ti ti-alert-triangle"></i></div>
+          <div class="ct-name">폭력</div><div class="ct-sub">유흥가·심야</div>
+        </div>
+        <div class="ct-card" data-type="fraud" onclick="selectCrime(this)">
+          <div class="ct-icon"><i class="ti ti-phone"></i></div>
+          <div class="ct-name">사기/보이스피싱</div><div class="ct-sub">농촌·고령 지역</div>
+        </div>
+        <div class="ct-card" data-type="sexual" onclick="selectCrime(this)">
+          <div class="ct-icon"><i class="ti ti-eye-off"></i></div>
+          <div class="ct-name">성범죄</div><div class="ct-sub">심야·유흥가</div>
+        </div>
+        <div class="ct-card" data-type="drug" onclick="selectCrime(this)">
+          <div class="ct-icon"><i class="ti ti-pill"></i></div>
+          <div class="ct-name">마약</div><div class="ct-sub">신도시·역세권</div>
+        </div>
+        <div class="ct-card" data-type="traffic" onclick="selectCrime(this)">
+          <div class="ct-icon"><i class="ti ti-car"></i></div>
+          <div class="ct-name">교통범죄</div><div class="ct-sub">간선도로·심야</div>
+        </div>
+      </div>
+
+      <div class="sec-label">환경 변수 입력</div>
+      <div class="grid2">
+        <div class="ig"><label><i class="ti ti-map-pin"></i> 지역 (시/군)</label>
+          <select id="s-region">
+            <option value="cheonan">천안시</option><option value="asan">아산시</option>
+            <option value="gongju">공주시</option><option value="boryeong">보령시</option>
+            <option value="seosan">서산시</option><option value="nonsan">논산시</option>
+            <option value="dangjin">당진시</option><option value="geumsan">금산군</option>
+            <option value="buyeo">부여군</option><option value="cheongyang">청양군</option>
+            <option value="taean">태안군</option><option value="hongseong">홍성군</option>
+          </select>
+        </div>
+        <div class="ig"><label><i class="ti ti-building"></i> 장소 유형</label>
+          <select id="s-place">
+            <option value="station">역세권/대중교통</option><option value="entertain">유흥가/상업지구</option>
+            <option value="residential">주거지역</option><option value="industrial">산업단지</option>
+            <option value="rural">농촌/외곽지역</option><option value="park">공원/녹지</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid3">
+        <div class="ig"><label><i class="ti ti-clock"></i> 시간대</label>
+          <select id="s-time">
+            <option value="dawn">새벽 (0~5시)</option><option value="morning">오전 (6~11시)</option>
+            <option value="afternoon">오후 (12~17시)</option><option value="evening" selected>저녁 (18~21시)</option>
+            <option value="night">심야 (22~23시)</option>
+          </select>
+        </div>
+        <div class="ig"><label><i class="ti ti-calendar"></i> 요일</label>
+          <select id="s-day">
+            <option value="weekday">평일</option><option value="friday">금요일</option>
+            <option value="weekend">주말</option><option value="holiday">공휴일</option>
+          </select>
+        </div>
+        <div class="ig"><label><i class="ti ti-cloud"></i> 날씨</label>
+          <select id="s-weather">
+            <option value="clear">맑음</option><option value="cloudy">흐림</option>
+            <option value="rain">비/눈</option><option value="hot">폭염</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid2" style="margin-bottom:10px;">
+        <div class="ig"><label><i class="ti ti-users"></i> 유동인구 밀도</label>
+          <div class="sl-row"><input type="range" id="sl-crowd" min="1" max="10" value="5" step="1"><span class="sl-v" id="v-crowd">5</span></div>
+        </div>
+        <div class="ig"><label><i class="ti ti-camera"></i> CCTV 밀도</label>
+          <div class="sl-row"><input type="range" id="sl-cctv" min="1" max="10" value="5" step="1"><span class="sl-v" id="v-cctv">5</span></div>
+        </div>
+      </div>
+      <div class="ig"><label><i class="ti ti-chart-line"></i> 최근 3개월 동일 지역 범죄 발생 건수</label>
+        <div class="sl-row"><input type="range" id="sl-hist" min="0" max="30" value="5" step="1"><span class="sl-v" id="v-hist">5건</span></div>
+      </div>
+    </div>
+
+    <button class="run-btn" onclick="runPredict()"><i class="ti ti-cpu"></i> AI 위험도 예측 실행</button>
+
+    <div class="result-wrap" id="result-wrap">
+      <div class="card">
+        <div class="sec-label">종합 위험도</div>
+        <div class="risk-num" id="r-score">—</div>
+        <div class="risk-sub" id="r-desc">—</div>
+        <div class="bar-bg"><div class="bar-fill" id="r-bar" style="width:0%"></div></div>
+        <div class="bar-legend"><span>저위험</span><span>중위험</span><span>고위험</span></div>
+        <div id="r-tags"></div>
+        <div class="divider"></div>
+        <div class="sec-label">범죄 유형별 위험 지수</div>
+        <div id="type-bars"></div>
+        <div class="divider"></div>
+        <div class="sec-label">변수별 기여도</div>
+        <div class="fgrid" id="fgrid"></div>
+        <div class="divider"></div>
+        <div class="sec-label">순찰 권고사항</div>
+        <div class="patrol-box">
+          <div class="pt" id="patrol-t">—</div>
+          <div class="pd" id="patrol-d">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 패널 2 -->
+  <div class="panel" id="panel-map">
+    <div class="card">
+      <div class="sec-label">충청남도 시군별 범죄 위험 지도</div>
+      <div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;">
+        <span style="font-size:12px;color:var(--text2);">범죄 유형:</span>
+        <select id="map-type" onchange="renderMap()" style="width:auto;">
+          <option value="total">전체 범죄</option><option value="theft">절도</option>
+          <option value="violence">폭력</option><option value="fraud">사기/보이스피싱</option>
+          <option value="sexual">성범죄</option><option value="drug">마약</option>
+        </select>
+      </div>
+      <div class="map-wrap">
+        <svg class="map-svg" id="map-svg" viewBox="0 0 400 340"></svg>
+        <div class="tooltip" id="tooltip"></div>
+      </div>
+      <div class="map-legend">
+        <div class="leg-item"><div class="leg-dot" style="background:#EAF3DE;border:0.5px solid #97C459"></div><span>저위험 (0~39)</span></div>
+        <div class="leg-item"><div class="leg-dot" style="background:#FAEEDA;border:0.5px solid #EF9F27"></div><span>중위험 (40~69)</span></div>
+        <div class="leg-item"><div class="leg-dot" style="background:#FCEBEB;border:0.5px solid #E24B4A"></div><span>고위험 (70~100)</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sec-label">시군별 위험도 순위</div>
+      <div id="rank-list"></div>
+    </div>
+  </div>
+
+  <!-- 패널 3 -->
+  <div class="panel" id="panel-type">
+    <div class="card">
+      <div class="sec-label">범죄 유형 선택</div>
+      <div class="ct-grid" id="ct-grid2">
+        <div class="ct-card selected" data-type="theft" onclick="selectAnalysis(this,'theft')">
+          <div class="ct-icon"><i class="ti ti-briefcase"></i></div><div class="ct-name">절도</div>
+        </div>
+        <div class="ct-card" data-type="violence" onclick="selectAnalysis(this,'violence')">
+          <div class="ct-icon"><i class="ti ti-alert-triangle"></i></div><div class="ct-name">폭력</div>
+        </div>
+        <div class="ct-card" data-type="fraud" onclick="selectAnalysis(this,'fraud')">
+          <div class="ct-icon"><i class="ti ti-phone"></i></div><div class="ct-name">사기/보이스피싱</div>
+        </div>
+        <div class="ct-card" data-type="sexual" onclick="selectAnalysis(this,'sexual')">
+          <div class="ct-icon"><i class="ti ti-eye-off"></i></div><div class="ct-name">성범죄</div>
+        </div>
+        <div class="ct-card" data-type="drug" onclick="selectAnalysis(this,'drug')">
+          <div class="ct-icon"><i class="ti ti-pill"></i></div><div class="ct-name">마약</div>
+        </div>
+        <div class="ct-card" data-type="traffic" onclick="selectAnalysis(this,'traffic')">
+          <div class="ct-icon"><i class="ti ti-car"></i></div><div class="ct-name">교통범죄</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="analysis-card">
+      <div id="analysis-content"></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <strong>충청남도 범죄 발생 위험도 예측 시뮬레이터</strong><br>
+    본 시뮬레이터는 진로 탐구 보고서용 교육 목적으로 제작되었습니다.<br>
+    실제 범죄 데이터가 아닌 시뮬레이션 모델 기반이며, 수사·법 집행 목적으로 사용할 수 없습니다.<br>
+    참고 이론: 핫스팟 폴리싱(Sherman, 1995) · 루틴활동이론(Cohen & Felson, 1979) · PredPol · COMPAS
+  </div>
+</div>
+
+<script>
+const regionBase={cheonan:58,asan:50,gongju:36,boryeong:31,seosan:39,nonsan:34,dangjin:37,geumsan:23,buyeo:21,cheongyang:19,taean:27,hongseong:30};
+const regionNames={cheonan:'천안시',asan:'아산시',gongju:'공주시',boryeong:'보령시',seosan:'서산시',nonsan:'논산시',dangjin:'당진시',geumsan:'금산군',buyeo:'부여군',cheongyang:'청양군',taean:'태안군',hongseong:'홍성군'};
+const placeW={station:20,entertain:25,residential:5,industrial:10,rural:-5,park:8};
+const timeW={dawn:18,morning:-5,afternoon:0,evening:12,night:22};
+const dayW={weekday:0,friday:12,weekend:8,holiday:10};
+const weatherW={clear:0,cloudy:3,rain:-8,hot:12};
+const crimeModifiers={theft:{station:8,entertain:10,rural:-5,dawn:5,night:10},violence:{entertain:15,dawn:8,night:15,friday:8},fraud:{rural:15,residential:10,morning:5,afternoon:8},sexual:{entertain:12,night:18,dawn:10},drug:{station:10,entertain:8,night:12},traffic:{industrial:8,dawn:5,night:15,rain:15}};
+const crimeNames={theft:'절도',violence:'폭력',fraud:'사기',sexual:'성범죄',drug:'마약',traffic:'교통범죄'};
+let selectedCrime='theft';
+
+document.getElementById('sl-crowd').addEventListener('input',e=>document.getElementById('v-crowd').textContent=e.target.value);
+document.getElementById('sl-cctv').addEventListener('input',e=>document.getElementById('v-cctv').textContent=e.target.value);
+document.getElementById('sl-hist').addEventListener('input',e=>document.getElementById('v-hist').textContent=e.target.value+'건');
+
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(el=>el.classList.remove('active'));
+  const tabs=['predict','map','type'];
+  document.querySelectorAll('.tab')[tabs.indexOf(t)].classList.add('active');
+  document.getElementById('panel-'+t).classList.add('active');
+  if(t==='map')renderMap();
+  if(t==='type')renderAnalysis('theft');
+}
+
+function selectCrime(el){
+  document.querySelectorAll('#ct-grid .ct-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedCrime=el.dataset.type;
+}
+
+function calcScore(region,place,time,day,weather,crowd,cctv,hist,ct){
+  let s=regionBase[region];
+  s+=placeW[place]||0; s+=timeW[time]||0; s+=dayW[day]||0; s+=weatherW[weather]||0;
+  s+=(crowd-5)*2; s-=(cctv-5)*3; s+=hist*1.2;
+  const cm=crimeModifiers[ct]||{};
+  s+=(cm[place]||0)+(cm[time]||0)+(cm[day]||0)+(cm[weather]||0);
+  return Math.max(5,Math.min(97,Math.round(s)));
+}
+
+function riskColor(s){return s>=70?'#E24B4A':s>=45?'#BA7517':'#3B6D11';}
+function riskLabel(s){return s>=70?'고위험':s>=45?'중위험':'저위험';}
+function tagClass(s){return s>=70?'t-h':s>=45?'t-m':'t-l';}
+
+function runPredict(){
+  const region=document.getElementById('s-region').value;
+  const place=document.getElementById('s-place').value;
+  const time=document.getElementById('s-time').value;
+  const day=document.getElementById('s-day').value;
+  const weather=document.getElementById('s-weather').value;
+  const crowd=parseInt(document.getElementById('sl-crowd').value);
+  const cctv=parseInt(document.getElementById('sl-cctv').value);
+  const hist=parseInt(document.getElementById('sl-hist').value);
+  const score=calcScore(region,place,time,day,weather,crowd,cctv,hist,selectedCrime);
+
+  document.getElementById('result-wrap').style.display='block';
+  document.getElementById('r-score').textContent=score+'점 / 100점';
+
+  const level=riskLabel(score); const color=riskColor(score); const tc=tagClass(score);
+  const descs={고위험:'범죄 발생 확률이 유의미하게 높습니다. 즉각적 대응이 필요합니다.',중위험:'평균 이상의 위험도가 감지됩니다. 순찰 빈도를 높이세요.',저위험:'현재 조건에서 위험도가 낮습니다. 일반 순찰을 유지하세요.'};
+  const patTs={고위험:'즉각 순찰 강화',중위험:'순찰 빈도 증가 권고',저위험:'일반 순찰 유지'};
+  const patDs={고위험:'집중 순찰 배치 및 CCTV 모니터링 강화가 필요합니다. 인근 지구대 추가 인력 배치를 요청하세요.',중위험:'정기 순찰 외 1~2회 추가 통행을 권장합니다. 주민 신고 채널 모니터링도 병행하세요.',저위험:'현재 인력 배치를 유지하고, 자원을 고위험 구역에 우선 배분하세요.'};
+
+  document.getElementById('r-desc').textContent=level+' — '+descs[level];
+  document.getElementById('r-bar').style.cssText=`width:${score}%;background:${color};`;
+  document.getElementById('r-tags').innerHTML=`<span class="tag ${tc}">${level}</span><span class="tag ${tc}">${patTs[level]}</span>`;
+  document.getElementById('patrol-t').textContent=patTs[level];
+  document.getElementById('patrol-d').textContent=patDs[level];
+
+  const typeScores=Object.keys(crimeModifiers).map(ct=>({name:crimeNames[ct],score:calcScore(region,place,time,day,weather,crowd,cctv,hist,ct)})).sort((a,b)=>b.score-a.score);
+  document.getElementById('type-bars').innerHTML=typeScores.map(t=>`<div class="cbar-row"><span class="cbar-label">${t.name}</span><div class="cbar-bg"><div class="cbar-fill" style="width:${t.score}%;background:${riskColor(t.score)};"></div></div><span class="cbar-val">${t.score}점</span></div>`).join('');
+
+  const placeNames={station:'역세권',entertain:'유흥가',residential:'주거지역',industrial:'산업단지',rural:'농촌/외곽',park:'공원'};
+  const timeNames={dawn:'새벽',morning:'오전',afternoon:'오후',evening:'저녁',night:'심야'};
+  const dayNames={weekday:'평일',friday:'금요일',weekend:'주말',holiday:'공휴일'};
+  const weatherNames={clear:'맑음',cloudy:'흐림',rain:'비/눈',hot:'폭염'};
+  const factors=[
+    {label:'기준 지역',val:regionNames[region],score:regionBase[region]},
+    {label:'장소 유형',val:placeNames[place],score:(placeW[place]>=0?'+':'')+placeW[place]},
+    {label:'시간대',val:timeNames[time],score:(timeW[time]>=0?'+':'')+timeW[time]},
+    {label:'요일',val:dayNames[day],score:(dayW[day]>=0?'+':'')+dayW[day]},
+    {label:'날씨',val:weatherNames[weather],score:(weatherW[weather]>=0?'+':'')+weatherW[weather]},
+    {label:'유동인구',val:crowd+'/10',score:((crowd-5)*2>=0?'+':'')+((crowd-5)*2)},
+    {label:'CCTV 밀도',val:cctv+'/10',score:(-(cctv-5)*3>=0?'+':'')+(-(cctv-5)*3)},
+    {label:'과거 범죄',val:hist+'건',score:'+'+Math.round(hist*1.2)},
+  ];
+  document.getElementById('fgrid').innerHTML=factors.map(f=>`<div class="fchip"><div class="fl">${f.label}</div><div class="fv">${f.val} <span style="font-size:10px;color:var(--text2);">(${f.score}점)</span></div></div>`).join('');
+}
+
+/* 지도 */
+const mapRegions=[
+  {id:'cheonan',name:'천안시',path:'M195,60 L230,58 L245,80 L240,105 L210,115 L190,100 L185,75 Z'},
+  {id:'asan',name:'아산시',path:'M150,65 L185,60 L190,100 L165,115 L140,105 L130,80 Z'},
+  {id:'seosan',name:'서산시',path:'M80,80 L130,75 L130,110 L105,125 L70,115 L65,90 Z'},
+  {id:'dangjin',name:'당진시',path:'M100,45 L145,42 L150,70 L130,80 L90,75 L85,55 Z'},
+  {id:'hongseong',name:'홍성군',path:'M105,125 L140,120 L145,150 L120,160 L95,148 L90,132 Z'},
+  {id:'taean',name:'태안군',path:'M42,90 L75,85 L70,120 L50,130 L30,115 L28,97 Z'},
+  {id:'boryeong',name:'보령시',path:'M65,130 L100,125 L105,160 L85,175 L58,165 L50,145 Z'},
+  {id:'gongju',name:'공주시',path:'M180,115 L220,110 L230,145 L205,160 L175,150 L168,130 Z'},
+  {id:'nonsan',name:'논산시',path:'M175,155 L210,150 L215,180 L195,192 L168,183 L163,165 Z'},
+  {id:'cheongyang',name:'청양군',path:'M135,140 L172,135 L178,165 L155,175 L130,166 L125,150 Z'},
+  {id:'buyeo',name:'부여군',path:'M140,170 L178,165 L182,198 L160,210 L135,200 L128,182 Z'},
+  {id:'geumsan',name:'금산군',path:'M218,170 L255,165 L262,198 L240,210 L213,200 L208,182 Z'},
+  {id:'yesan',name:'예산군',path:'M148,110 L188,108 L192,138 L165,148 L140,138 L135,120 Z'},
+];
+const crimeScores={
+  total:{cheonan:72,asan:58,gongju:38,boryeong:33,seosan:42,nonsan:36,dangjin:40,geumsan:25,buyeo:23,cheongyang:21,taean:30,hongseong:33,yesan:28},
+  theft:{cheonan:78,asan:62,gongju:35,boryeong:30,seosan:38,nonsan:32,dangjin:36,geumsan:20,buyeo:18,cheongyang:18,taean:28,hongseong:30,yesan:25},
+  violence:{cheonan:70,asan:55,gongju:40,boryeong:38,seosan:44,nonsan:38,dangjin:42,geumsan:28,buyeo:25,cheongyang:22,taean:32,hongseong:35,yesan:30},
+  fraud:{cheonan:60,asan:48,gongju:52,boryeong:58,seosan:50,nonsan:55,dangjin:48,geumsan:62,buyeo:65,cheongyang:68,taean:55,hongseong:52,yesan:57},
+  sexual:{cheonan:68,asan:52,gongju:32,boryeong:28,seosan:38,nonsan:30,dangjin:35,geumsan:18,buyeo:15,cheongyang:14,taean:25,hongseong:28,yesan:22},
+  drug:{cheonan:65,asan:55,gongju:30,boryeong:25,seosan:40,nonsan:28,dangjin:38,geumsan:18,buyeo:15,cheongyang:12,taean:22,hongseong:25,yesan:20},
+};
+function getColor(s){if(!s||s===0)return'#F1EFE8';if(s>=70)return'#F7C1C1';if(s>=40)return'#FAC775';return'#C0DD97';}
+function getStroke(s){if(!s||s===0)return'#B4B2A9';if(s>=70)return'#E24B4A';if(s>=40)return'#BA7517';return'#639922';}
+function getBBox(d){const nums=d.match(/[\d.]+/g).map(Number);const xs=[],ys=[];for(let i=0;i<nums.length;i+=2){xs.push(nums[i]);ys.push(nums[i+1]);}return{cx:Math.round((Math.min(...xs)+Math.max(...xs))/2),cy:Math.round((Math.min(...ys)+Math.max(...ys))/2)};}
+
+function renderMap(){
+  const type=document.getElementById('map-type').value;
+  const scores=crimeScores[type]||crimeScores.total;
+  const svg=document.getElementById('map-svg');
+  svg.innerHTML='';
+  mapRegions.forEach(r=>{
+    const s=scores[r.id]||0;
+    const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',r.path); path.setAttribute('fill',getColor(s));
+    path.setAttribute('stroke',getStroke(s)); path.setAttribute('stroke-width','1');
+    path.style.cursor=s?'pointer':'default';
+    const tt=document.getElementById('tooltip');
+    const wrap=svg.closest('.map-wrap');
+    path.addEventListener('mousemove',e=>{
+      if(!s)return;
+      const wr=wrap.getBoundingClientRect();
+      tt.style.display='block'; tt.style.left=(e.clientX-wr.left+14)+'px'; tt.style.top=(e.clientY-wr.top-10)+'px';
+      tt.innerHTML=`<div class="tt">${r.name}</div><div style="color:${getStroke(s)};font-weight:600;">${s}점</div><div style="font-size:11px;color:var(--text2);">${riskLabel(s)}</div>`;
+    });
+    path.addEventListener('mouseleave',()=>tt.style.display='none');
+    g.appendChild(path);
+    if(s>0){
+      const {cx,cy}=getBBox(r.path);
+      const text=document.createElementNS('http://www.w3.org/2000/svg','text');
+      text.setAttribute('x',cx); text.setAttribute('y',cy);
+      text.setAttribute('text-anchor','middle'); text.setAttribute('dominant-baseline','middle');
+      text.setAttribute('font-size','8.5'); text.setAttribute('fill',getStroke(s)); text.setAttribute('font-weight','600');
+      text.textContent=r.name.replace('시','').replace('군','');
+      g.appendChild(text);
+    }
+    svg.appendChild(g);
+  });
+  const sorted=mapRegions.filter(r=>scores[r.id]>0).sort((a,b)=>(scores[b.id]||0)-(scores[a.id]||0));
+  document.getElementById('rank-list').innerHTML=sorted.map((r,i)=>{
+    const s=scores[r.id];
+    return`<div class="cbar-row"><span class="cbar-label">${i+1}. ${r.name}</span><div class="cbar-bg"><div class="cbar-fill" style="width:${s}%;background:${getStroke(s)};"></div></div><span class="cbar-val">${s}점</span></div>`;
+  }).join('');
+}
+
+/* 범죄 유형 분석 */
+const analysisData={
+  theft:{title:'절도',peak:'야간·혼잡 상업지역',highRegion:'천안시, 아산시',lowRegion:'청양군, 부여군',timePattern:[{t:'새벽',v:65},{t:'오전',v:30},{t:'오후',v:45},{t:'저녁',v:70},{t:'심야',v:80}],tip:'역세권과 대형마트 인근에서 소매치기 및 차량 절도 다발. CCTV 사각지대 점검 필요.',prevention:'핫스팟 집중 순찰, 자전거·오토바이 순찰대 운영'},
+  violence:{title:'폭력',peak:'심야 유흥가 밀집 지역',highRegion:'천안시, 아산시, 서산시',lowRegion:'청양군, 금산군',timePattern:[{t:'새벽',v:75},{t:'오전',v:15},{t:'오후',v:20},{t:'저녁',v:55},{t:'심야',v:85}],tip:'금요일·주말 심야 유흥가에서 집중 발생. 음주 관련 폭력이 전체의 60% 이상 차지.',prevention:'심야 순찰 강화, 유흥가 인근 112 대응시간 단축'},
+  fraud:{title:'사기/보이스피싱',peak:'농촌 고령 인구 밀집 지역',highRegion:'청양군, 부여군, 금산군',lowRegion:'천안시, 아산시',timePattern:[{t:'새벽',v:10},{t:'오전',v:75},{t:'오후',v:80},{t:'저녁',v:45},{t:'심야',v:15}],tip:'65세 이상 고령자 대상 전화·방문 사기 집중. 충남은 고령화율이 전국 평균보다 높아 특히 취약.',prevention:'농촌 지역 예방 교육 강화, 금융기관 연계 모니터링'},
+  sexual:{title:'성범죄',peak:'심야 유흥가·대중교통 주변',highRegion:'천안시, 아산시',lowRegion:'부여군, 청양군',timePattern:[{t:'새벽',v:70},{t:'오전',v:10},{t:'오후',v:15},{t:'저녁',v:50},{t:'심야',v:82}],tip:'심야 대중교통 및 유흥가 주변에서 집중 발생. 안전귀갓길 서비스 수요 높음.',prevention:'안전귀갓길 운영, 여성 안심 CCTV 확대'},
+  drug:{title:'마약',peak:'역세권·신도시 유흥가',highRegion:'천안시, 아산시, 서산시',lowRegion:'청양군, 부여군',timePattern:[{t:'새벽',v:55},{t:'오전',v:20},{t:'오후',v:30},{t:'저녁',v:60},{t:'심야',v:75}],tip:'수도권 접경 도시를 통한 유통 경로 형성. SNS 비대면 거래 증가 추세.',prevention:'우범지역 잠복 수사, 디지털 포렌식 수사 역량 강화'},
+  traffic:{title:'교통범죄',peak:'야간 간선도로·고속도로 인근',highRegion:'천안시, 아산시, 당진시',lowRegion:'청양군, 부여군',timePattern:[{t:'새벽',v:72},{t:'오전',v:40},{t:'오후',v:45},{t:'저녁',v:55},{t:'심야',v:78}],tip:'음주운전은 심야·새벽에 집중. 산업단지 인근 화물차 과적·과속 빈번.',prevention:'음주단속 강화, 교통안전 카메라 확충'},
+};
+
+function selectAnalysis(el,type){
+  document.querySelectorAll('#ct-grid2 .ct-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  renderAnalysis(type);
+}
+
+function renderAnalysis(type){
+  const d=analysisData[type];
+  if(!d)return;
+  document.getElementById('analysis-content').innerHTML=`
+    <div class="sec-label">${d.title} — 시간대별 위험도</div>
+    ${d.timePattern.map(t=>`<div class="cbar-row"><span class="cbar-label">${t.t}</span><div class="cbar-bg"><div class="cbar-fill" style="width:${t.v}%;background:${riskColor(t.v)};"></div></div><span class="cbar-val">${t.v}점</span></div>`).join('')}
+    <div style="height:12px;"></div>
+    <div class="sec-label">지역별 특성</div>
+    <div class="analysis-info" style="margin-bottom:8px;">
+      <div class="fchip"><div class="fl">고위험 지역</div><div class="fv">${d.highRegion}</div></div>
+      <div class="fchip"><div class="fl">저위험 지역</div><div class="fv">${d.lowRegion}</div></div>
+      <div class="fchip"><div class="fl">다발 환경</div><div class="fv">${d.peak}</div></div>
+    </div>
+    <div class="patrol-box">
+      <div class="pt"><i class="ti ti-info-circle"></i> 충남 지역 특이사항</div>
+      <div class="pd">${d.tip}</div>
+    </div>
+    <div class="patrol-box" style="margin-top:8px;">
+      <div class="pt"><i class="ti ti-shield-check"></i> 예방 전략</div>
+      <div class="pd">${d.prevention}</div>
+    </div>
+  `;
+}
+
+renderAnalysis('theft');
+</script>
+</body>
+</html>
